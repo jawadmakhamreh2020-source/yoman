@@ -350,6 +350,12 @@ img{max-width:100%}
 .tdl{display:flex;flex-wrap:wrap;align-items:center;gap:8px;color:var(--ink)}
 .tdl>span{flex:1 1 130px;font-size:17px}
 .prev{display:grid;gap:14px}
+.togb{display:grid;gap:8px;padding:0 14px 12px;border-radius:14px;background:var(--plane)}.togb .tog{padding:10px 0;background:none}
+.tog{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:60px;padding:10px 14px;border:0;border-radius:14px;background:var(--plane);text-align:start}
+.tog span{display:grid;gap:2px;min-width:0}.tog small{color:var(--mute);font-size:13px;font-weight:400}.tog small span{display:inline}
+.tog i{flex:none;position:relative;width:52px;height:30px;border-radius:99px;background:var(--con)}.tog i::after{content:'';position:absolute;top:3px;inset-inline-start:3px;width:24px;height:24px;border-radius:50%;background:#fff}
+.tog[aria-pressed=true] i{background:var(--sol)}.tog[aria-pressed=true] i::after{inset-inline-start:25px}
+.tog em{flex:none;font-style:normal;font-weight:700;color:var(--ol)}.tog.off b{color:var(--mute)}
 .prev img{width:100%;height:auto;border:1px solid var(--con);border-radius:8px;display:block}
 .sendb{display:grid;margin-bottom:16px}
 .rcvb{padding:14px;border-radius:14px;background:var(--plane);margin-bottom:16px;display:grid;gap:8px}
@@ -458,7 +464,7 @@ const nf=new Intl.NumberFormat('en-US',{maximumFractionDigits:2});
 const r2=n=>{n=Math.round((+n||0)*100)/100;return n===0?0:n};
 const fmt=n=>nf.format(Math.abs(r2(n)));
 const KL={rcv:'دفعة من المعلم'};
-const ROLES=[['ראש צוות','رئيس الفرقة'],['פועל','عامل'],['עוזר','مساعد'],['ברזלן','حدّاد'],['נגר','نجّار'],['רצף','بلّيط'],['צבעי','دهّين'],['חשמלאי','كهربائي']];const HROLE=new Set(ROLES.map(r=>r[0]));const rAr=h=>ROLES.find(r=>r[0]===h)?.[1]||'';const rBoth=h=>rAr(h)?rAr(h)+' · '+h:'';
+const ROLES=[['ראש צוות','المعلّم (مسؤول العمال)'],['פועל','عامل'],['עוזר','مساعد'],['ברזלן','حدّاد'],['נגר','نجّار'],['רצף','بلّيط'],['צבעי','دهّين'],['חשמלאי','كهربائي']];const HROLE=new Set(ROLES.map(r=>r[0]));const rAr=h=>ROLES.find(r=>r[0]===h)?.[1]||'';const rBoth=h=>rAr(h)?rAr(h)+' · '+h:'';
 const B=(a,h)=>`<span class="bi">${a}<small class="he" lang="he">${h}</small></span>`;
 const OFFS=[['','بدون'],['5','الجمعة'],['6','السبت'],['0','الأحد']];
 const BASE={wage:[300,350,400,450,500,550,600,700],ot:[40,50,60,70,80,100],rcv:[1000,2000,3000,5000,10000,15000,20000]};
@@ -695,7 +701,10 @@ const inR=(d,F,T)=>d>=F&&d<=T;
 const rcvOn=(F,T)=>S.tx.filter(t=>t.k==='rcv'&&inR(t.d,F,T)).sort((a,b)=>a.d<b.d?-1:1);
 const sumA=l=>r2(l.reduce((s,t)=>s+(+t.a||0),0));
 function openRep(ids){const rg=winRange();if(!winWorkers().some(w=>hasAny(calc(w.id)))){toast('لسا ما في أيام مسجّلة');return}
-  const off={};if(ids)winWorkers().forEach(w=>{if(!ids.includes(w.id))off[w.id]=1});openSheet({type:'rep',off,sep:'one',det:false,from:S.f.from||rg.from,to:S.f.to||rg.to,imgs:null})}
+  repFonts();const off={};if(ids)winWorkers().forEach(w=>{if(!ids.includes(w.id))off[w.id]=1});openSheet({type:'rep',off,sep:'one',det:false,ar:arPref(),from:S.f.from||rg.from,to:S.f.to||rg.to,imgs:null})}
+const arPref=()=>{try{return localStorage.getItem('yoman_repar')!=='0'}catch(e){return true}};
+/* money already received: on by itself when a payment is written in these dates, and only for all the workers together */
+function repPay(sh){const l=rcvOn(sh.from,sh.to),all=repSel(sh).length===repAll(sh).length;return{l,all,on:all&&l.length>0&&sh.rcv!==false,sum:sumA(l)}}
 const repAll=sh=>winWorkers().map(w=>({w,c:calc(w.id,sh.from,sh.to)})).filter(o=>hasAny(o.c));
 const repSel=sh=>repAll(sh).filter(o=>!sh.off[o.w.id]);
 /* everything written in Hebrew by suggestion only must be approved once before it can reach the boss */
@@ -710,63 +719,77 @@ function shRep(sh){const W=win()||{};
 <div class="lbl">أي عمال؟</div><div class="chips"><button type="button" data-rw="*" aria-pressed="${all.length>0&&sel.length===all.length}">الكل</button>${all.map(o=>`<button type="button" data-rw="${esc(o.w.id)}" aria-pressed="${!sh.off[o.w.id]}">${esc(o.w.name)}</button>`).join('')||'<span class="hint">ما حدا اشتغل بهالمدة</span>'}</div>
 ${sel.length>1?`<div class="lbl">كيف نبعتهم؟</div><div class="seg3 two"><button type="button" data-rs="one" aria-pressed="${sh.sep==='one'}">مجموعين بصورة وحدة</button><button type="button" data-rs="each" aria-pressed="${sh.sep==='each'}">كل عامل بصورة لحاله</button></div>`:''}
 <div class="lbl">التفاصيل</div><div class="seg3 two"><button type="button" data-rd="0" aria-pressed="${!sh.det}">المجموع بس</button><button type="button" data-rd="1" aria-pressed="${sh.det}">كل يوم وساعاته</button></div>
+<div class="lbl">زيد على التقرير</div>${shPay(sh,sel)}
+<button type="button" class="tog" data-rx="ar" aria-pressed="${!!sh.ar}"><span><b>عربي صغير جنب العبري</b><small>عشان تعرف شو مكتوب</small></span><i aria-hidden="true"></i></button>
 ${todo.length?`<div class="warn todo"><b>راجع الكتابة بالعبري مرة وحدة قبل ما تبعت:</b>${todo.map(t=>`<div class="tdl"><span>${esc(t.ar||'')} · <b lang="he">${esc(t.he)}</b></span>${spk(t.he)}<button type="button" class="btn ghost sm" data-tok="${esc(t.k)}">✓ صح</button><button type="button" class="btn ghost sm" data-ted="${esc(t.k)}">عدّل</button></div>`).join('')}</div>`:''}
 <div class="sfoot"><button type="button" class="btn yel big" data-a="repMake"${!sel.length||todo.length||sh.busy?' disabled':''}>${sh.busy?'بجهّز…':B('جهّز التقرير','הפק דוח')}</button></div>`}
+function shPay(sh,sel){const p=repPay(sh),A=r2(sel.reduce((a,o)=>a+r2(o.c.work+o.c.otPay),0)),rem=r2(A-p.sum);
+  if(!p.all)return `<div class="tog off"><span><b>اللي استلمته من المعلم والباقي</b><small>بيطلع بس لما تختار كل العمال، لأنه الدفعة عن الكل</small></span></div>`;
+  if(!p.l.length)return `<button type="button" class="tog" data-rx="add"><span><b>اللي استلمته من المعلم والباقي</b><small>ما في دفعة مسجّلة بهالمدة. اكبس لتسجّلها</small></span><em>+ دفعة</em></button>`;
+  return `<div class="togb"><button type="button" class="tog" data-rx="rcv" aria-pressed="${p.on}"><span><b>اللي استلمته من المعلم والباقي</b><small><span lang="he">התקבל · יתרה לתשלום</span></small></span><i aria-hidden="true"></i></button>${p.on?`<div class="rl"><span>المجموع</span>${M(A)}</div><div class="rl"><span>استلمت${p.l.length>1?' ('+p.l.length+' دفعات)':''}</span>${M(p.sum)}</div><div class="rl net"><span>${rem<0?'استلمت زيادة':'الباقي'}</span>${M(Math.abs(rem))}</div><button type="button" class="btn ghost sm" data-rx="add">+ دفعة ثانية</button>`:''}</div>`}
 function dayRows(id,F,T){return Object.values(S.days).filter(x=>x.w===id&&inR(x.d,F,T)&&(+x.s>0||+x.ot>0)).sort((a,b)=>a.d<b.d?-1:1)}
-const rateHe=c=>{const l=[],w=Object.entries(c.wageG).filter(([g])=>+g>0),o=Object.entries(c.otG).filter(([g])=>+g>0);
-  if(w.length===1)l.push(nis(+w[0][0])+' ליום');else w.forEach(([g,n])=>l.push((n===1?'יום אחד':n===.5?'חצי יום':fmt(n)+' ימים')+' לפי '+nis(+g)));
-  if(o.length===1)l.push(nis(+o[0][0])+' לשעה נוספת');else o.forEach(([g,n])=>l.push((n===1?'שעה נוספת אחת':n===.5?'חצי שעה נוספת':fmt(n)+' שעות נוספות')+' לפי '+nis(+g)));return l};
-/* one image. items: [{w,c}], pay: payments to show or null */
-function drawRep(items,F,T,det,pay){const W=1080,X1=W-56,X0=56,BL='#0b3fa8',INK='#111a2e',MU='#56607a',LN='#d5ddec',PL='#e8eefb',WN=win()||{};
+/* a worker's sum as lines: how many × price = amount. Half days stand on their own line, never as 5.5 */
+function repLines(id,F,T){const g={f:{},h:{},o:{}},ad=(k,p,n)=>{g[k][p]=r2((g[k][p]||0)+n)};
+  dayRows(id,F,T).forEach(d=>{const s=+d.s||0,o=+d.ot||0,w=+d.wage||0;if(s===.5)ad('h',w/2,1);else if(s)ad('f',w,s);if(o)ad('o',+d.rate||0,o)});
+  const L=(k,he1,he,ar1,ar)=>Object.entries(g[k]).map(([p,n])=>({k,n,p:+p,s:r2(n*p),he:n===1?he1:he,ar:n===1?ar1:ar}));
+  return[...L('f','יום עבודה מלא','ימי עבודה מלאים','يوم كامل','أيام كاملة'),...L('h','חצי יום עבודה','חצי יום עבודה','نص يوم','نص يوم'),...L('o','שעה נוספת','שעות נוספות','ساعة إضافية','ساعات إضافية')]}
+/* one image. o: {items:[{w,c}], F, T, det, pay: payments to show or null, ar: small Arabic, sum: names and totals only} */
+function drawRep(o){const{items,F,T,det,pay,ar:AR,sum}=o,W=1080,X1=W-56,X0=56,BL='#0b3fa8',INK='#111a2e',MU='#56607a',AC='#6d7893',LN='#d5ddec',PL='#e8eefb',WN=win()||{};
   const cv=document.createElement('canvas');let x=cv.getContext('2d');
   const paint=on=>{let y=0;
     const f=(wt,sz)=>wt+' '+sz+'px Heebo,"IBM Plex Sans Arabic",sans-serif';
-    const tx=(s,xp,yy,wt,sz,col,al='right',max=0)=>{x.font=f(wt,sz);if(max)while(sz>18&&x.measureText(s).width>max){sz--;x.font=f(wt,sz)}if(!on)return;x.fillStyle=col;x.textAlign=al;x.direction='rtl';x.fillText(s,xp,yy)};
+    const tx=(s,xp,yy,wt,sz,col,al='right',max=0)=>{x.font=f(wt,sz);if(max)while(sz>18&&x.measureText(s).width>max){sz--;x.font=f(wt,sz)}const w=x.measureText(s).width;if(on){x.fillStyle=col;x.textAlign=al;x.direction='rtl';x.fillText(s,xp,yy)}return w};
+    const at=(s,xp,yy,sz=22,al='right',col=AC,max=0)=>AR&&s?tx(s,xp,yy,400,sz,col,al,max):0;
     const rc=(a,b,w,h,c)=>{if(on){x.fillStyle=c;x.fillRect(a,b,w,h)}};
+    /* Hebrew, then the small Arabic beside it */
+    const pair=(he,ar,xp,yy,wt,sz,col,asz=22,acol=AC,max=0)=>{const w=tx(he,xp,yy,wt,sz,col,'right',max);at(ar,xp-w-16,yy,asz,'right',acol);return w};
     rc(0,0,W,20,BL);rc(0,30,W,6,BL);y=36;
-    tx('דוח ימי עבודה',X1,y+86,800,64,BL);if(WN.num)tx("דוח מס' "+WN.num,X0,y+86,700,30,MU,'left');
-    tx('תקופה: '+hd(F)+' – '+hd(T),X1,y+142,500,32,INK);y+=172;
+    pair(sum?'סיכום דוח ימי עבודה':'דוח ימי עבודה',sum?'مجموع التقرير':'تقرير أيام العمل',X1,y+90,800,60,BL,28);y+=122;
     const lead=S.workers.find(w=>w.role==='ראש צוות'&&wOk(w)),meta=[];
-    if(WN.bossHe)meta.push(['לכבוד',WN.bossHe]);if(WN.siteHe)meta.push(['פרויקט',WN.siteHe]);if(lead)meta.push(['ראש צוות',lead.nameHe]);
-    if(items.length>1)meta.push(['מספר עובדים',String(items.length)]);
-    if(meta.length){rc(X0,y,X1-X0,2,LN);y+=8;for(let i=0;i<meta.length;i+=2){[0,1].forEach(j=>{const m=meta[i+j];if(!m)return;const xx=j?W/2-20:X1;tx(m[0],xx,y+36,400,25,MU);tx(m[1],xx,y+78,700,35,INK,'right',W/2-90)});y+=96}y+=10;rc(X0,y,X1-X0,2,LN)}
-    /* table */
-    const C2=560,C3=350;y+=16;tx('שם העובד',X1,y+40,700,26,BL);tx('ימי עבודה',C2,y+40,700,26,BL,'center');tx('שעות נוספות',C3,y+40,700,26,BL,'center');tx('סה״כ',X0,y+40,700,26,BL,'left');y+=58;rc(0,y,W,4,BL);y+=4;
-    let D=0,O=0,A=0;
-    for(const{w,c}of items){const s=r2(c.work+c.otPay);D+=c.days;O+=c.ot;A+=s;
-      tx(wHe(w),X1,y+52,700,36,INK,'right',X1-C2-100);tx(fmt(c.days),C2,y+52,500,34,INK,'center');tx(c.ot?fmt(c.ot):'—',C3,y+52,500,34,INK,'center');tx(nis(s),X0,y+52,700,34,INK,'left',200);
-      const rs=[w.role&&HROLE.has(w.role)?w.role:'',...rateHe(c)].filter(Boolean);const ls=rs.length<=3?[rs.join(' · ')]:rs.reduce((a,r,i)=>{if(i%2)a[a.length-1]+=' · '+r;else a.push(r);return a},[]);
-      ls.forEach((l,i)=>tx(l,X1,y+92+i*34,400,25,MU,'right',X1-X0));y+=112+(ls.length-1)*34;rc(0,y,W,2,LN);y+=2}
-    D=r2(D);O=r2(O);A=r2(A);
-    if(items.length>1){rc(0,y,W,84,PL);tx('סה״כ',X1,y+54,700,34,BL);tx(fmt(D),C2,y+54,700,34,BL,'center');tx(O?fmt(O):'—',C3,y+54,700,34,BL,'center');tx(nis(A),X0,y+54,700,34,BL,'left',200);y+=84}
-    /* every day */
-    if(det)for(const{w,c}of items){y+=34;tx(items.length>1?'פירוט ימים: '+wHe(w):'פירוט ימים',X1,y+38,700,34,BL,'right',X1-X0);y+=60;
-      rc(X0,y,X1-X0,3,BL);const A2=770,A3=540,A4=300;tx('תאריך',X1-10,y+38,700,24,MU);tx('יום',A2,y+38,700,24,MU);tx('נוכחות',A3,y+38,700,24,MU);tx('שעות נוספות',A4,y+38,700,24,MU,'center');tx('סכום',X0+10,y+38,700,24,MU,'left');y+=52;
-      dayRows(w.id,F,T).forEach((d,i)=>{const s=+d.s||0,o=+d.ot||0;if(i%2===0)rc(X0,y,X1-X0,52,'#f4f7fd');
-        tx(hd(d.d),X1-10,y+36,500,28,INK);tx(HDAY[P(d.d).getDay()],A2,y+36,400,28,INK);tx(s===1?'יום מלא':s===.5?'חצי יום':'—',A3,y+36,500,28,INK);tx(o?fmt(o):'—',A4,y+36,o?700:400,28,INK,'center');tx(nis(r2(s*(+d.wage||0)+o*(+d.rate||0))),X0+10,y+36,500,28,INK,'left');y+=52});
-      rc(X0,y,X1-X0,2,BL)}
-    y+=26;const paid=pay&&pay.length?sumA(pay):0,rem=r2(A-paid);
-    if(paid){tx('סה״כ עבודה בתקופה',X1,y+40,400,32,INK);tx(nis(A),X0,y+40,500,32,INK,'left');y+=56;tx('התקבל',X1,y+40,400,32,INK);tx(nis(paid),X0,y+40,500,32,INK,'left');y+=66}
-    rc(0,y,W,112,BL);tx(paid?(rem<0?'שולם ביתר':'יתרה לתשלום'):'סה״כ לתשלום',X1,y+73,800,46,'#fff');tx(nis(rem),X0,y+73,800,50,'#fff','left');y+=112;
-    if(items.some(({w})=>dayRows(w.id,F,T).some(d=>+d.s===.5))){tx('חצי יום עבודה נספר כמחצית יום.',X1,y+46,400,24,MU);y+=34}
-    tx('הופק בתאריך '+hd(TODAY()),X1,y+50,400,24,MU);y+=78;rc(0,y,W,6,BL);rc(0,y+16,W,20,BL);return y+36};
+    if(WN.bossHe)meta.push(['לכבוד','إلى',WN.bossHe]);if(WN.siteHe)meta.push(['פרויקט','المشروع',WN.siteHe]);
+    if(lead&&meta.length)meta.push(['ראש צוות','المسؤول عن العمال',lead.nameHe]);if(meta.length%2)meta.push(null);
+    meta.push(['מתאריך','من تاريخ',hd(F)],['עד תאריך','لتاريخ',hd(T)]);
+    rc(X0,y,X1-X0,2,LN);y+=10;for(let i=0;i<meta.length;i+=2){[0,1].forEach(j=>{const m=meta[i+j];if(!m)return;const xx=j?W/2-20:X1;pair(m[0],m[1],xx,y+34,400,25,MU,21);tx(m[2],xx,y+76,700,34,INK,'right',W/2-90)});y+=92}
+    const C2=520,C3=330;let A=0;
+    if(sum){y+=14;rc(0,y,W,4,BL);y+=4;for(const{w,c}of items){const s=r2(c.work+c.otPay);A+=s;pair(wHe(w),w.name,X1,y+52,700,34,INK,24,AC,560);tx(nis(s),X0,y+52,700,34,INK,'left');y+=78;rc(X0,y,X1-X0,2,LN);y+=2}}
+    else for(const{w}of items){const L=repLines(w.id,F,T),s=r2(L.reduce((a,l)=>a+l.s,0)),role=w.role&&HROLE.has(w.role)?w.role:'';A+=s;y+=items.length>1?30:16;
+      /* name bar */
+      rc(0,y,W,84,PL);rc(W-14,y,14,84,BL);let nx=X1-tx(wHe(w),X1,y+56,800,40,INK,'right',430)-18;if(role)nx-=tx(role,nx,y+55,400,27,MU)+18;at(w.name,nx,y+55,25,'right',AC,nx-(items.length>1?320:X0));if(items.length>1)tx(nis(s),X0,y+57,800,40,BL,'left',240);y+=84;
+      /* how the sum is made */
+      const h1=y+38,ha=y+64;tx('פירוט',X1,h1,700,24,BL);tx('כמות',C2,h1,700,24,BL,'center');tx('תעריף',C3,h1,700,24,BL,'center');tx('סכום',X0,h1,700,24,BL,'left');at('التفصيل',X1,ha,20);at('العدد',C2,ha,20,'center');at('السعر',C3,ha,20,'center');at('المبلغ',X0,ha,20,'left');y+=AR?80:56;rc(X0,y,X1-X0,3,BL);y+=3;
+      for(const l of L){pair(l.he,l.ar,X1,y+44,500,31,INK,22);tx(fmt(l.n),C2,y+44,700,33,INK,'center');tx(nis(l.p),C3,y+44,400,31,INK,'center');tx(nis(l.s),X0,y+44,700,33,INK,'left',220);y+=64;rc(X0,y,X1-X0,2,LN);y+=2}
+      /* every day */
+      if(det){y+=20;pair('פירוט לפי ימים','كل يوم لحاله',X1,y+36,700,30,BL,22);y+=54;
+        const H=[['תאריך','','التاريخ',X1-10,'right'],['נוכחות','','الحضور',716,'right'],['תשלום','עבור יום','أجرة اليوم',548,'center'],['שעות','נוספות','ساعات إضافية',410,'center'],['תשלום','עבור שעות','أجرة الساعات',262,'center'],['סה״כ','','المجموع',X0+10,'left']];
+        rc(X0,y,X1-X0,AR?98:72,BL);H.forEach(([a,b,c,xx,al])=>{tx(a,xx,y+(b?31:44),700,23,'#fff',al);if(b)tx(b,xx,y+58,700,23,'#fff',al);at(c,xx,y+85,19,al,'#d3defa')});y+=AR?98:72;
+        dayRows(w.id,F,T).forEach((d,i)=>{const s=+d.s||0,o=+d.ot||0,dp=r2(s*(+d.wage||0)),op=r2(o*(+d.rate||0));if(i%2===0)rc(X0,y,X1-X0,54,'#f4f7fd');
+          tx(HDAY[P(d.d).getDay()]+' '+hd(d.d),X1-10,y+37,500,26,INK);tx(s===1?'יום מלא':s===.5?'חצי יום':'—',716,y+37,s===.5?700:400,26,s===.5?BL:INK);
+          tx(dp?nis(dp):'—',548,y+37,400,27,INK,'center');tx(o?fmt(o):'—',410,y+37,o?700:400,27,INK,'center');tx(op?nis(op):'—',262,y+37,400,27,INK,'center');tx(nis(r2(dp+op)),X0+10,y+37,700,27,INK,'left');y+=54});
+        rc(X0,y,X1-X0,2,BL);y+=2}}
+    A=r2(A);y+=30;const paid=pay&&pay.length?sumA(pay):0,rem=r2(A-paid);
+    if(paid){rc(0,y,W,2,LN);y+=8;[['סה״כ לתקופה','مجموع المدة',A],['התקבל','المبلغ المستلم',paid]].forEach(([h,a,n])=>{pair(h,a,X1,y+44,500,33,INK,24);tx(nis(n),X0,y+44,700,35,INK,'left');y+=62});y+=12}
+    const [bh,ba]=paid?(rem<0?['שולם ביתר','مدفوع زيادة']:['יתרה לתשלום','الباقي للدفع']):['סה״כ לתשלום','المجموع للدفع'];
+    rc(0,y,W,112,BL);pair(bh,ba,X1,y+73,800,46,'#fff',26,'#d3defa');tx(nis(rem),X0,y+74,800,52,'#fff','left');y+=112;
+    y+=26;rc(0,y,W,6,BL);rc(0,y+16,W,20,BL);return y+36};
   const H=Math.ceil(paint(false));if(H>15000)return null;cv.width=W;cv.height=H;x=cv.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,W,H);paint(true);return cv}
-const blobOf=cv=>new Promise((ok,no)=>cv.toBlob(b=>b?ok(b):no(new Error('png')),'image/png'));
+/* toBlob waits for the phone to be idle (up to a second and more for each image), so encode right away instead */
+const blobOf=cv=>{const b=atob(cv.toDataURL('image/png').split(',')[1]),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);if(!u.length)throw new Error('png');return new Blob([u],{type:'image/png'})};
+let repF=null;const repFonts=()=>repF||(repF=Promise.all([...[400,500,700,800].map(w=>document.fonts.load(w+' 30px Heebo','עברית 123 ₪')),document.fonts.load('400 24px "IBM Plex Sans Arabic"','عربي')]).catch(()=>{repF=null}));
 const freeImgs=sh=>{(sh?.imgs||[]).forEach(i=>URL.revokeObjectURL(i.url));if(sh)sh.imgs=null};
-async function repMake(){const sh=S.sheet;if(!sh||sh.type!=='rep'||sh.busy)return;const sel=repSel(sh);if(!sel.length||repTodo(sh).length)return;sh.busy=true;renderSheet();
-  try{await Promise.race([Promise.all([400,500,700,800].map(w=>document.fonts.load(w+' 30px Heebo','עברית 123 ₪'))),new Promise(r=>setTimeout(r,3000))]);
-    const each=sh.sep==='each'&&sel.length>1;let sets=each?sel.map(o=>[o]):[sel];const pay=!each&&sel.length===repAll(sh).length?rcvOn(sh.from,sh.to):null;
-    let cvs=sets.map(s=>drawRep(s,sh.from,sh.to,sh.det,pay));if(cvs.some(c=>!c)){sets=sel.map(o=>[o]);cvs=sets.map(s=>drawRep(s,sh.from,sh.to,sh.det,null));toast('التقرير طويل، فقسمته صورة لكل عامل')}
-    if(cvs.some(c=>!c))throw new Error('long');const n=win()?.num||1,imgs=[];for(let i=0;i<cvs.length;i++){const blob=await blobOf(cvs[i]);imgs.push({blob,url:URL.createObjectURL(blob),name:'doh-avoda-'+n+(cvs.length>1?'-'+(i+1):'')+'.png'})}
-    sh.busy=false;if(S.sheet!==sh){imgs.forEach(i=>URL.revokeObjectURL(i.url));return}sh.sets=sets;sh.pay=pay;sh.imgs=imgs;renderSheet();$('#panel').scrollTop=0}
+async function repMake(){const sh=S.sheet;if(!sh||sh.type!=='rep'||sh.busy)return;const sel=repSel(sh);if(!sel.length||repTodo(sh).length)return;sh.busy=true;const bt=$('#panel [data-a="repMake"]');if(bt){bt.disabled=true;bt.textContent='بجهّز…'}
+  try{await Promise.race([repFonts(),new Promise(r=>setTimeout(r,1500))]);
+    const p=repPay(sh),pay=p.on?p.l:null,mk=x=>drawRep({F:sh.from,T:sh.to,det:sh.det,ar:sh.ar,pay:null,...x});
+    const split=()=>[...sel.map(o=>mk({items:[o]})),...(pay?[mk({items:sel,sum:true,pay})]:[])];
+    let cvs=sh.sep==='each'&&sel.length>1?split():[mk({items:sel,pay})];if(cvs.some(c=>!c)&&sel.length>1){cvs=split();toast('التقرير طويل، فقسمته صورة لكل عامل')}
+    if(cvs.some(c=>!c))throw new Error('long');const n=win()?.num||1,imgs=cvs.map((c,i)=>{const blob=blobOf(c);return{blob,url:URL.createObjectURL(blob),name:'doh-avoda-'+n+(cvs.length>1?'-'+(i+1):'')+'.png'}});
+    sh.busy=false;if(S.sheet!==sh){imgs.forEach(i=>URL.revokeObjectURL(i.url));return}sh.sets=[sel];sh.pay=pay;sh.imgs=imgs;renderSheet();$('#panel').scrollTop=0}
   catch(e){console.warn('report',e);sh.busy=false;if(S.sheet===sh)renderSheet();toast('ما قدرت أجهّز التقرير، جرّب كمان مرة')}}
 async function repSend(){const sh=S.sheet;if(!sh?.imgs||!S.dl||sh.snd)return;sh.snd=true;try{const how=await S.dl.saveMany(sh.imgs.map(i=>({filename:i.name,data:i.blob})));if(how!=='cancel')toast(how==='shared'?'تمام':'انحفظت بالتنزيلات. ابعتها من هناك على واتساب')}catch(e){toast('ما زبط، جرّب كمان مرة')}finally{sh.snd=false}}
-const sDays=n=>{const i=Math.floor(n),h=n-i>=.5;return !i?'חצי יום עבודה':i===1?(h?'יום עבודה וחצי':'יום עבודה אחד'):i+(h?' וחצי':'')+' ימי עבודה'};
+const sLine=l=>l.k==='f'?(l.n===1?'יום עבודה מלא אחד':fmt(l.n)+' ימי עבודה מלאים'):l.k==='h'?(l.n===1?'חצי יום עבודה':'חצי יום עבודה '+fmt(l.n)+' פעמים'):sOt(l.n);
 const sOt=n=>{const i=Math.floor(n),h=n-i>=.5;return !i?'חצי שעה נוספת':i===1?(h?'שעה וחצי נוספות':'שעה נוספת אחת'):i+(h?' וחצי':'')+' שעות נוספות'};
 function repSpeech(sh){const W=win()||{},l=['דוח ימי עבודה'];if(W.bossHe)l.push('לכבוד '+W.bossHe);let A=0;const all=sh.sets.flat();
-  all.forEach(({w,c})=>{const s=r2(c.work+c.otPay);A+=s;l.push([wHe(w),c.days?sDays(c.days):'',c.ot?sOt(c.ot):'',Math.round(s*100)/100+' שקלים'].filter(Boolean).join(', '))});A=r2(A);
+  all.forEach(({w})=>{const L=repLines(w.id,sh.from,sh.to),s=r2(L.reduce((a,q)=>a+q.s,0));A+=s;const by={};L.forEach(q=>{by[q.k]={k:q.k,n:r2((by[q.k]?.n||0)+q.n)}});l.push([wHe(w),...Object.values(by).map(sLine),s+' שקלים'].join(', '))});A=r2(A);
   const paid=sh.pay&&sh.pay.length?sumA(sh.pay):0;if(all.length>1||paid)l.push('סך הכול '+A+' שקלים');if(paid)l.push('התקבל '+paid+' שקלים',(A-paid<0?'שולם ביתר ':'יתרה לתשלום ')+Math.abs(r2(A-paid))+' שקלים');return l.join('. ')}
-
 /* ---------- sheets ---------- */
 function openSheet(o){S.sheet=o;S.arm=null;renderSheet();$('#sheet').hidden=false;document.documentElement.classList.add('lock');const p=$('#panel');p.scrollTop=0;syncHist()}
 function closeSheet(){const sh=S.sheet;if(sh?.ctl)try{sh.ctl.abort()}catch(e){}try{speechSynthesis.cancel()}catch(e){}freeImgs(sh);S.sheet=null;$('#sheet').hidden=true;document.documentElement.classList.remove('lock');syncHist()}
@@ -779,7 +802,7 @@ function amtClick(b){const bx=b.closest('.amt'),slot=bx.dataset.slot,sh=S.sheet;
   if(b.hasAttribute('data-kp')){sh.c[slot]=!sh.c[slot];if(sh.c[slot])sh.v[slot]='';renderSheet();return true}
   if(b.dataset.key){let v=sh.v[slot]||'';const k=b.dataset.key;if(k==='⌫')v=v.slice(0,-1);else if(v.length<7)v=(v+k).replace(/^0+(?=\d)/,'');sh.v[slot]=v;patchAmt(bx,slot);return true}
   return false}
-function openRcv(){if(!canEdit())return;const t=TODAY(),to=S.f.to||winRange().to;openSheet({type:'tx',k:'rcv',w:'',d:to<t?to:t,v:{a:''},c:{},n:''})}
+function openRcv(back){if(!canEdit())return;const t=TODAY(),rg=winRange(),to=back?back.to:S.f.to||rg.to,fr=back?back.from:S.f.from||rg.from;let d=to<t?to:t;if(fr&&d<fr)d=fr;openSheet({type:'tx',k:'rcv',w:'',d,v:{a:''},c:{},n:'',back:back||null})}
 /* ---------- worker calendar ---------- */
 const CWD=['سبت','أحد','إثنين','ثلاثاء','أربعاء','خميس','جمعة'];
 const PEN='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16zM14 6l4 4"/></svg>';
@@ -824,7 +847,7 @@ function shTx(sh){return `<h2>استلمت من المعلم · <span lang="he">
 async function saveTx(){const sh=S.sheet,a=num(sh.v.a);if(!(a>0)){toast('اختار المبلغ');return}if(!canEdit())return;
   const dup=S.tx.some(t=>t.k==='rcv'&&t.d===sh.d&&r2(t.a)===r2(a));
   if(dup&&sh.dupOk!==a){sh.dupOk=a;$('#panel .dupw')?.remove();$('#panel .sfoot').insertAdjacentHTML('afterbegin',`<div class="warn dupw">في دفعة ${esc(mt(a))} مسجّلة بنفس اليوم. إذا هاي ثانية فعلاً، اكبس احفظ كمان مرة.</div>`);return}
-  rememberChip('rcv',a);closeSheet();const r=await addTx({w:'',d:sh.d,k:'rcv',a,n:(sh.n||'').trim()});if(r)toast('انحفظت الدفعة: '+mt(a),()=>delTx(r.id,r.wid))}
+  rememberChip('rcv',a);closeSheet();if(sh.back){sh.back.rcv=true;openSheet(sh.back)}const r=await addTx({w:'',d:sh.d,k:'rcv',a,n:(sh.n||'').trim()});if(r)toast('انحفظت الدفعة: '+mt(a),()=>delTx(r.id,r.wid))}
 function dayWage(x,W){return(x&&(+x.s>0||x.wageSet)&&x.wage!=null)?+x.wage:+(W?.wage)||0}
 function dayRate(x,W){return(x&&(+x.ot>0||x.rateSet)&&x.rate!=null)?+x.rate:+(W?.rate)||0}
 function openRate(mode,w,o={}){if(!canEdit())return;const d=o.d||S.date,x=getDay(w,d),W=wk(w)||{};const v=mode==='wage'?dayWage(x,W):dayRate(x,W);openSheet({type:'rate',mode,w,d,v:{a:v?String(v):''},c:{},scope:'day',back:o.back||null})}
@@ -864,7 +887,7 @@ function shWins(){const l=[...S.wins].sort((a,b)=>(b.num||0)-(a.num||0));
     return `<article class="wc${cur?' cur':''}"><div class="wch"><b>${esc(w.name)}</b><span class="tag${w.closed?'':' open'}">${w.closed?'مسكّرة':'مفتوحة'}</span></div><small>من ${rg.from?esc(dmid(rg.from)):'…'}${rg.to?' لـ '+esc(dmid(rg.to)):''}${w.bossAr?'، '+esc(w.bossAr)+' · <span lang="he">'+esc(w.bossHe||'')+'</span>':''}</small>${sm?`<div class="wcs"><span>${nW(sm.n||0)}</span><span>المجموع ${M(sm.lah||0)}${sm.rcv?'، استلمت '+M(sm.rcv):''}</span></div>`:'<small>افتحها واكبس حفظ عشان يطلع ملخصها</small>'}<div class="wca">${cur?'<span class="here">إنت فيها هلّق</span>':`<button type="button" class="btn ink sm" data-openwin="${esc(w.id)}">افتحها</button>`}<button type="button" class="btn ghost sm" data-rename="${esc(w.id)}">الاسم والمعلم</button></div></article>`}).join('')||'<p>لسا ما في نوافذ. أول ما تسجّل يوم بتنفتح «نافذة 1» لحالها.</p>'}</div>${acctHTML()}`}
 function acctHTML(){const u=window.__fb?.user;if(!u)return'';const n=OB.length;
   return `<div class="acct"><div class="lbl">نسخة احتياطية</div><p>ملف فيه كل الدفتر. احفظه أو ابعته لحالك على واتساب، وبترجّعه وقت ما بدك.</p><div class="rca"><button type="button" class="btn ghost" data-a="bkp">اعمل نسخة</button><label class="btn ghost">رجّع من نسخة<input type="file" id="rstFile" accept=".json,application/json" hidden></label></div>
-<div class="lbl">حسابك</div><p class="who" dir="ltr">${esc(u.email||u.name)}</p><p>كل حساب إله دفتر لحاله. على أي موبايل بتدخل بنفس الحساب، بتلاقي نفس الدفتر.</p><div class="rca"><button type="button" class="btn ghost" data-a="logout" style="color:var(--red)">${S.arm==='logout'?(n?'في '+n+' ما وصلوا النت وبيضيعوا. متأكد؟':'متأكد؟ اطلع'):'اطلع من الحساب'}</button></div><p class="ver">نسخة التطبيق: 1.0.0</p></div>`}
+<div class="lbl">حسابك</div><p class="who" dir="ltr">${esc(u.email||u.name)}</p><p>كل حساب إله دفتر لحاله. على أي موبايل بتدخل بنفس الحساب، بتلاقي نفس الدفتر.</p><div class="rca"><button type="button" class="btn ghost" data-a="logout" style="color:var(--red)">${S.arm==='logout'?(n?'في '+n+' ما وصلوا النت وبيضيعوا. متأكد؟':'متأكد؟ اطلع'):'اطلع من الحساب'}</button></div><p class="ver">نسخة التطبيق: 1.1.0</p></div>`}
 async function backup(){if(!S.dl||!window.__fb)return;toast('بجهّز النسخة…');
   try{const o=await window.__fb.exportAll();const blob=new Blob([JSON.stringify(o)],{type:'application/json'});const how=await S.dl.save({filename:'yoman-'+TODAY()+'.json',data:blob});if(how==='cancel'){$('#toast').hidden=true;return}toast(how==='shared'?'تمام':'انحفظت النسخة بالتنزيلات')}
   catch(e){toast('ما زبطت النسخة، جرّب كمان مرة')}}
@@ -963,6 +986,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button,[data-a]'
       if(d.rw){if(d.rw==='*')sh.off={};else if(sh.off[d.rw])delete sh.off[d.rw];else sh.off[d.rw]=1;keep();return}
       if(d.rs){sh.sep=d.rs;keep();return}
       if(d.rd){sh.det=d.rd==='1';keep();return}
+      if(d.rx){if(d.rx==='add'){openRcv(sh);return}if(d.rx==='ar'){sh.ar=!sh.ar;try{localStorage.setItem('yoman_repar',sh.ar?'1':'0')}catch(e){}}else sh.rcv=sh.rcv===false;keep();return}
       if(d.ted){if(d.ted[0]==='@')openWinf(S.winId,sh);else openWorker(d.ted,sh);return}
       if(d.tok){if(!canW())return;if(d.tok[0]==='@'){const W=win(),k=d.tok==='@boss'?'bossOk':'siteOk';put('windows/'+W.id,'mrg',{[k]:true},'مراجعة الكتابة العبرية',{...strip(W),[k]:true})}else{const W=wk(d.tok),b={nameHe:wHe(W),heOk:true};if(goodHe(b.nameHe))put('workers/'+W.id,'mrg',b,'مراجعة اسم '+W.name,{...strip(W),...b})}keep();return}}
     if(d.scope){sh.scope=d.scope;renderSheet();return}
@@ -1018,7 +1042,7 @@ async function boot(){try{if(localStorage.getItem('yoman_fresh')==='1')S.winFres
 (window.__fbReady||Promise.resolve()).then(boot);
 }
 </script>
-<script type="module" src="fb.js?v=1.0.0"></script>
+<script type="module" src="fb.js?v=1.1.0"></script>
 <script>if('serviceWorker' in navigator&&location.protocol==='https:')addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
 </body>
 </html>
