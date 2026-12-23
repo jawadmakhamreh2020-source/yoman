@@ -1,6 +1,6 @@
 // Keeps the app on the phone so it opens without internet.
-const V = 'yoman-1.3.0';
-const FILES = ['./', 'index.html', 'fb.js?v=1.3.0', 'fonts.css', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
+const V = 'yoman-1.4.0';
+const FILES = ['./', 'index.html', 'fb.js?v=1.4.0', 'fonts.css', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(V).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });

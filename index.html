@@ -350,6 +350,7 @@ img{max-width:100%}
 .tdl{display:flex;flex-wrap:wrap;align-items:center;gap:8px;color:var(--ink)}
 .tdl>span{flex:1 1 130px;font-size:17px}
 .prev{display:grid;gap:14px}
+.wipeb{margin-top:26px;text-align:center}.wipeb button{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;border:0;background:none;color:var(--mute);font-size:14px;font-weight:600}.wipeb svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2}.zd{max-height:236px;overflow-y:auto}
 .dact{margin-top:12px}.dact>div{display:flex;flex-wrap:wrap;gap:8px}.dact button{min-height:44px;padding:0 16px;border-radius:999px;border:1.5px solid var(--con);background:var(--bg);color:var(--ink);font-weight:700;font-size:15px}
 .dact small{font-size:13px;font-weight:400;color:var(--mute);margin-inline-start:4px}.dact button[aria-pressed=true]{background:var(--pale);border-color:var(--ol)}.dact button.arm{border-color:var(--red);color:var(--red)}.dact button:disabled{opacity:.5}
 .dact p{margin:8px 0 0;font-size:14px;color:var(--mute)}.dact p.arm{color:var(--red);font-weight:700}
@@ -427,6 +428,7 @@ img{max-width:100%}
     <div id="hero"></div>
     <div id="rcv"></div>
     <div id="rcs" class="rcs"></div>
+    <div id="wipeB" class="wipeb"></div>
     </div>
   </section>
   <section id="v-team" hidden>
@@ -520,13 +522,16 @@ function put(p,t,b,l,full){
     else n=o.t==='set'?{...o,b:{...o.b,...b}}:o.t==='del'?{...o,t:'set',b:full||b,full:null}:{...o,b:{...o.b,...b},full:full||o.full};
     n.l=l||o.l;n.at=Date.now();n.wait=0;OB[i]=n}
   else OB.push({id:Date.now().toString(36)+'-'+(++opn),p,t,b:b||null,full:full||null,l:l||'',at:Date.now()});
-  obSave();derive();pump()}
+  if(!bulk)flush()}
+/* many changes at once are saved and drawn once */
+let bulk=false,soonT=0;const flush=()=>{obSave();derive();pump()};const many=f=>{bulk=true;try{f()}finally{bulk=false;flush()}};
+const soon=()=>{if(OB.length<15){derive();return}if(!soonT)soonT=setTimeout(()=>{soonT=0;derive()},150)};
 function pump(){if(!S.db)return;for(const o of OB){if(o.hold||o.fly||o.sent)continue;send(o)}}
 async function send(o){o.fly=true;o.sent=true;fly.add(o);obSave();const ref=S.db.doc(o.p);let ok=false,code='';
   try{if(o.t==='set')await ref.set(o.b);else if(o.t==='del')await ref.delete();else if(ref.merge)await ref.merge(o.full?{...o.full,...o.b}:o.b);else{try{await ref.update(o.b)}catch(e){if(e?.code!=='not_found')throw e;await ref.set(o.full||o.b)}}ok=true}catch(e){code=e?.code||'x'}
   fly.delete(o);o.fly=false;OB=OB.filter(x=>x!==o);
   if(!ok&&code!=='cancelled'){if(code==='invalid_argument'){if(!S.permWarned){S.permWarned=true;toast('ما انحفظ: لازم تدخل من جديد')}}else toast(code==='quota_exceeded'?'الدفتر وصل حده لليوم، جرّب بكرا':'ما انحفظ: '+(o.l||'تعديل'))}
-  obSave();derive()}
+  obSave();soon()}
 function overlay(prefix,srv){const out={...srv};for(const o of OB){if(o.hold||!o.p.startsWith(prefix+'/'))continue;const id=o.p.slice(prefix.length+1);if(id.includes('/'))continue;
     if(o.t==='del')delete out[id];else if(o.t==='set')out[id]=o.b;else out[id]=out[id]?{...out[id],...o.b}:(o.full||o.b)}return out}
 function derive(){
@@ -543,15 +548,15 @@ function canEdit(){if(!canW())return false;const W=win();if(W&&W.closed&&!S.unlo
 const newId=col=>S.db.collection(col).doc().id;
 const strip=o=>{const{id,...r}=o||{};return r};
 function openWin(id,keep){if(S.winId===id&&unsubW.length)return;unsubW.forEach(u=>u());unsubW=[];S.winId=id;SV.days={};SV.tx={};S.unlock=false;S.f={who:'all',from:'',to:''};S.arm=null;const W=win();if(!keep)S.date=W&&W.closed?(W.end||W.start||TODAY()):TODAY();const base='windows/'+id;
-  unsubW.push(S.db.collection(base+'/days').onSnapshot(sn=>{if(S.winId!==id)return;const o={};sn.docs.forEach(x=>{o[x.id]=x.data()});SV.days=o;derive()},onErr));
-  unsubW.push(S.db.collection(base+'/tx').onSnapshot(sn=>{if(S.winId!==id)return;const o={};sn.docs.forEach(x=>{o[x.id]=x.data()});SV.tx=o;derive()},onErr));
+  unsubW.push(S.db.collection(base+'/days').onSnapshot(sn=>{if(S.winId!==id)return;const o={};sn.docs.forEach(x=>{o[x.id]=x.data()});SV.days=o;soon()},onErr));
+  unsubW.push(S.db.collection(base+'/tx').onSnapshot(sn=>{if(S.winId!==id)return;const o={};sn.docs.forEach(x=>{o[x.id]=x.data()});SV.tx=o;soon()},onErr));
   derive()}
 function pickWin(){if(S.winId)return;const l=[...S.wins].sort((a,b)=>(b.num||0)-(a.num||0));const w=l.find(x=>!x.closed)||l[0];if(w)openWin(w.id)}
 function ensureWin(){if(S.winId)return S.winId;if(!S.winFresh&&!S.wins.length){toast('لحظة، الدفتر لسا بيفتح');return null}
   const id=newId('windows'),num=Math.max(0,...S.wins.map(w=>+w.num||0))+1,t=TODAY(),body={name:'نافذة '+num,num,start:S.date<t?S.date:t,closed:false,createdAt:Date.now()};
   put('windows/'+id,'set',body,'نافذة جديدة: '+body.name);openWin(id,true);return id}
 const stTxt=s=>+s===1?'اشتغل':+s===0.5?'نص يوم':'ما اشتغل';
-function setDay(w,d,patch){if(!canEdit())return;const wid=ensureWin();if(!wid)return;const id=dk(w,d),W=wk(w)||{};
+function setDay(w,d,patch){if(!canEdit())return;if(/^(all|off)/.test(S.arm||''))S.arm=null;const wid=ensureWin();if(!wid)return;const id=dk(w,d),W=wk(w)||{};
   const cur=(wid===S.winId?S.days[id]:null)||{w,d,s:null,ot:0,note:''};
   const p={...patch},wasW=+cur.s>0,nowW=p.s!==undefined?+p.s>0:wasW;
   if(p.s!==undefined&&!nowW)p.ot=0;
@@ -601,9 +606,9 @@ function renderStrip(ws){const rg=winRange(),t=TODAY();let from=rg.from<S.date?r
   const el=$('#strip');el.innerHTML=h;const k=S.date+'|'+S.winId;
   if(stripKey!==k){stripKey=k;requestAnimationFrame(()=>{const c=$('[aria-current="date"]',el);if(c)c.scrollIntoView({inline:'center',block:'nearest'})})}}
 /* always there and small: father taps once, then changes whoever he wants */
-function renderDay(ws,d,t,W){const m=ws.filter(w=>!worked(w.id,d)),any=m.length<ws.length,none=!!S.days['none_'+d],off=!any&&(none||offWeek(d)),lock=!!(W&&W.closed&&!S.unlock),arm=S.arm==='off'+d;
-  const msg=arm?'رح ينمسح شغل هاليوم. اكبس «عطلة» كمان مرة إذا متأكد':off?(none?'عطلة، ما حدا اشتغل':DAY[P(d).getDay()]+' عطلة ثابتة. إذا اشتغلوا، سجّلهم عادي'):!m.length?'✓ كل العمال مسجّلين':any?'باقي '+nW(m.length)+': '+m.slice(0,4).map(w=>first(w.name)).join('، ')+(m.length>4?'…':''):d>t?'':'لسا ما سجّلت هاليوم';
-  $('#dayAct').innerHTML=`<div><button type="button" data-a="allIn" aria-pressed="${!!ws.length&&!m.length}"${lock?' disabled':''}>اشتغل الكل <small lang="he">כולם עבדו</small></button><button type="button" data-a="none" class="${arm?'arm':''}" aria-pressed="${off}"${lock?' disabled':''}>عطلة <small lang="he">יום חופש</small></button></div>${msg?`<p${arm?' class="arm"':''}>${esc(msg)}</p>`:''}`}
+function renderDay(ws,d,t,W){const m=ws.filter(w=>!worked(w.id,d)),any=m.length<ws.length,none=!!S.days['none_'+d],off=!any&&(none||offWeek(d)),lock=!!(W&&W.closed&&!S.unlock),arm=S.arm==='off'+d,armA=S.arm==='all'+d;
+  const msg=armA?'رح ينمسح شغل كل العمال بهاليوم. اكبس «اشتغل الكل» كمان مرة إذا متأكد':arm?'رح ينمسح شغل هاليوم. اكبس «عطلة» كمان مرة إذا متأكد':off?(none?'عطلة، ما حدا اشتغل':DAY[P(d).getDay()]+' عطلة ثابتة. إذا اشتغلوا، سجّلهم عادي'):!m.length?'✓ كل العمال مسجّلين':any?'باقي '+nW(m.length)+': '+m.slice(0,4).map(w=>first(w.name)).join('، ')+(m.length>4?'…':''):d>t?'':'لسا ما سجّلت هاليوم';
+  $('#dayAct').innerHTML=`<div><button type="button" data-a="allIn" class="${armA?'arm':''}" aria-pressed="${!!ws.length&&!m.length}"${lock?' disabled':''}>اشتغل الكل <small lang="he">כולם עבדו</small></button><button type="button" data-a="none" class="${arm?'arm':''}" aria-pressed="${off}"${lock?' disabled':''}>عطلة <small lang="he">יום חופש</small></button></div>${msg?`<p${arm||armA?' class="arm"':''}>${esc(msg)}</p>`:''}`}
 const box=(ok,t,s,btn)=>`<div class="remind${ok?' ok':''}"><div class="rt"><b>${t}</b>${s?`<span>${s}</span>`:''}</div>${btn}</div>`;
 function renderToday(){const ws=activeW(),d=S.date,t=TODAY(),W=win();
   $('#dTitle').textContent=dlong(d);
@@ -649,6 +654,7 @@ function renderCalc(){if(S.wv&&wk(S.wv)&&!S.gone.has(S.wv)){$('#calcList').hidde
   const pre=!from&&!to?'all':from===t&&to===t?'today':from===add(t,-6)&&to===t?'week':'';
   $$('#fPre [data-pre]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.pre===pre)));
   const F=from||rg.from,Tt=to||rg.to;
+  $('#wipeB').innerHTML=wipeW().length?`<button type="button" data-a="wipe">${TRASH}<span>حذف أيام مسجّلة بالغلط</span></button>`:'';
   const list=(S.f.who==='all'?ws:ws.filter(w=>w.id===S.f.who)).map(w=>({w,c:calc(w.id,from,to)})).filter(o=>S.f.who!=='all'||hasAny(o.c));
   const all=S.f.who==='all',tot=r2(list.reduce((a,o)=>a+o.c.lah,0)),pays=rcvOn(F,Tt),paid=sumA(pays),nd=r2(list.reduce((a,o)=>a+o.c.days,0)),no=r2(list.reduce((a,o)=>a+o.c.ot,0));
   $('#hero').innerHTML=list.length?`<div class="hero"><div class="hmain"><small>${all?'مجموع '+nW(list.length):esc(wName(S.f.who))}، من ${esc(dmid(F))} لـ ${esc(dmid(Tt))}</small><b>${M(tot)}</b><span>${nD(nd)}${no?' + '+nH(no)+' إضافي':''}</span></div>${all&&paid?`<div><small>استلمت من المعلم · <span lang="he">התקבל</span></small>${M(paid)}</div><div><small>${tot-paid<0?'استلمت زيادة':'الباقي عند المعلم'} · <span lang="he">${tot-paid<0?'שולם ביתר':'יתרה'}</span></small>${M(Math.abs(tot-paid))}</div>`:''}</div>`:'';
@@ -851,7 +857,7 @@ function repSpeech(sh){const W=win()||{},l=['דוח ימי עבודה'];if(W.bos
 /* ---------- sheets ---------- */
 function openSheet(o){S.sheet=o;S.arm=null;renderSheet();$('#sheet').hidden=false;document.documentElement.classList.add('lock');const p=$('#panel');p.scrollTop=0;syncHist()}
 function closeSheet(){const sh=S.sheet;if(sh?.ctl)try{sh.ctl.abort()}catch(e){}try{speechSynthesis.cancel()}catch(e){}freeImgs(sh);S.sheet=null;$('#sheet').hidden=true;document.documentElement.classList.remove('lock');syncHist()}
-function renderSheet(){const sh=S.sheet;if(!sh)return;const R={tx:shTx,rate:shRate,worker:shWorker,wins:shWins,newwin:shNew,rename:shWinf,rep:shRep,del:shDel,wday:shWDay,ob:shOb,rst:shRst}[sh.type];$('#panel').innerHTML=(sh.type==='ob'&&held().length?'':'<button type="button" class="x" data-a="close" aria-label="سكّر">×</button>')+R(sh)}
+function renderSheet(){const sh=S.sheet;if(!sh)return;const R={tx:shTx,rate:shRate,worker:shWorker,wins:shWins,newwin:shNew,rename:shWinf,rep:shRep,del:shDel,wipe:shWipe,wday:shWDay,ob:shOb,rst:shRst}[sh.type];$('#panel').innerHTML=(sh.type==='ob'&&held().length?'':'<button type="button" class="x" data-a="close" aria-label="سكّر">×</button>')+R(sh)}
 function amtUI(slot,kind){const sh=S.sheet,v=sh.v[slot]||'',c=!!sh.c[slot],n=num(v);
   return `<div class="amt" data-slot="${slot}"><div class="bigamt"><output>${v?esc(fmt(n||0)):'0'}</output><span>${esc(S.set.cur||'₪')}</span></div><div class="cg">${chipList(kind).map(x=>`<button type="button" data-amt="${x}" aria-pressed="${!c&&n===x}">${fmt(x)}</button>`).join('')}<button type="button" class="kpt" data-kp aria-pressed="${c}">رقم ثاني</button></div>${c?`<div class="kp">${['1','2','3','4','5','6','7','8','9','00','0','⌫'].map(k=>`<button type="button" data-key="${k}"${k==='⌫'?' aria-label="امسح"':''}>${k}</button>`).join('')}</div>`:''}</div>`}
 function patchAmt(bx,slot){const sh=S.sheet,v=sh.v[slot]||'',n=num(v);$('output',bx).textContent=v?fmt(n||0):'0';$$('[data-amt]',bx).forEach(b=>b.setAttribute('aria-pressed',String(!sh.c[slot]&&+b.dataset.amt===n)));if(!sh.c[slot]){const kp=$('.kp',bx);if(kp)kp.remove();$('[data-kp]',bx).setAttribute('aria-pressed','false')}}
@@ -917,6 +923,23 @@ async function saveRate(){const sh=S.sheet,v=num(sh.v.a);if(!(v>=0)){toast('اخ
 function openWorker(id,back){const W=id?wk(id):null;openSheet({type:'worker',id:id||'',name:W?.name||'',nameHe:W?wHe(W):'',heOk:W?!!W.heOk:false,tch:{nameHe:!!W?.nameHe},role:W?.role||(W?'':'פועל'),v:{wage:W?.wage?String(W.wage):'',ot:W?.rate?String(W.rate):''},c:{},back:back||null})}
 function shWorker(sh){return `<h2>${sh.id?'تعديل العامل':'عامل جديد'} · <span lang="he">${sh.id?'עריכת עובד':'עובד חדש'}</span></h2><label class="fl">الاسم بالعربي<input class="inp" data-f="name" value="${esc(sh.name)}" placeholder="مثلاً: محمد علي" maxlength="60" autocomplete="off"></label>${heUI('name')}<div class="lbl">شو بيشتغل؟</div><div class="chips">${ROLES.map(([h,a])=>`<button type="button" data-role="${esc(h)}" aria-pressed="${sh.role===h}">${B(a,h)}</button>`).join('')}</div><div class="lbl">اليومية اللي بيدفعها المعلم · <span lang="he">שכר יומי</span></div>${amtUI('wage','wage')}<div class="lbl">سعر ساعة الإضافي · <span lang="he">שעה נוספת</span></div>${amtUI('ot','ot')}<div class="sfoot">${sh.ask?`<div class="warn">غيّرت اليومية أو سعر الساعة، وفي أيام مسجّلة إله بهالنافذة على السعر القديم (${sh.ask}). شو بدك؟</div><button type="button" class="btn yel big" data-a="wsAll">طبّق السعر الجديد على أيامه بهالنافذة كمان</button><button type="button" class="btn ghost" data-a="wsNew">بس من هلّق وطالع</button>`:`<button type="button" class="btn yel big" data-a="saveWorker"><span class="bi">احفظ العامل<small class="he" lang="he">שמירה</small></span></button>`}${sh.id&&!sh.ask?`<button type="button" class="btn ghost" data-a="delAsk" style="color:var(--red)">${TRASH} حذف العامل</button>`:''}</div>`}
 const TRASH='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg>';
+const wipeW=()=>{const has=new Set(Object.values(S.days).filter(x=>x.w).map(x=>x.w));return winWorkers().filter(w=>has.has(w.id))};
+function openWipe(){if(!canEdit())return;const rg=winRange(),on={};if(S.f.who!=='all')on[S.f.who]=1;openSheet({type:'wipe',on,mode:'range',from:S.f.from||rg.from,to:S.f.to||rg.to,days:{},rcv:false,arm:false})}
+function wipeSel(sh){const ws=wipeW(),all=ws.length>0&&ws.every(w=>sh.on[w.id]),inD=d=>sh.mode==='days'?!!sh.days[d]:inR(d,sh.from,sh.to);
+  const mine=Object.entries(S.days).filter(([,x])=>x.w&&sh.on[x.w]),days=mine.filter(([,x])=>inD(x.d)),none=all?Object.entries(S.days).filter(([,x])=>!x.w&&inD(x.d)):[],pays=all?S.tx.filter(t=>t.k==='rcv'&&inD(t.d)):[];
+  const dates=[...new Set(mine.map(([,x])=>x.d))].sort();let nd=0,no=0,sum=0;days.forEach(([,x])=>{const s=+x.s||0,o=+x.ot||0;nd+=s;no+=o;sum+=s*(+x.wage||0)+o*(+x.rate||0)});
+  return{ws,all,dates,days,none,pays,nd:r2(nd),no:r2(no),sum:r2(sum),n:days.length+(sh.rcv?pays.length:0),who:new Set(days.map(([,x])=>x.w)).size}}
+function shWipe(sh){const z=wipeSel(sh),any=z.ws.some(w=>sh.on[w.id]),p=sh.rcv?z.pays:[];
+  return `<h2>حذف أيام مسجّلة</h2><p class="hint" style="margin-top:0">من ${esc(win()?.name||'هالنافذة')} بس. أسامي العمال ويومياتهم بيضلوا.</p>
+<div class="lbl">أي عمال؟</div><div class="chips"><button type="button" data-zw="*" aria-pressed="${z.all}">الكل</button>${z.ws.map(w=>`<button type="button" data-zw="${esc(w.id)}" aria-pressed="${!!sh.on[w.id]}">${esc(w.name)}</button>`).join('')}</div>
+<div class="lbl">أي أيام؟</div><div class="seg3 two"><button type="button" data-zm="range" aria-pressed="${sh.mode==='range'}">من تاريخ لتاريخ</button><button type="button" data-zm="days" aria-pressed="${sh.mode==='days'}">أيام أختارها</button></div>
+${sh.mode==='range'?`<div class="dates"><label>من<input class="inp" type="date" data-f="from" value="${sh.from}"></label><label>لـ<input class="inp" type="date" data-f="to" value="${sh.to}"></label></div>`:any?`<div class="chips zd">${z.dates.map(d=>`<button type="button" data-zd="${d}" aria-pressed="${!!sh.days[d]}">${SDAY[P(d).getDay()]} ${esc(dsh(d))}</button>`).join('')}</div>`:'<p class="hint" style="margin:0">اختار العمال أول، وبتطلع أيامهم.</p>'}
+${z.pays.length?`<button type="button" class="tog" data-zr="1" aria-pressed="${sh.rcv}"><span><b>احذف كمان اللي استلمته من المعلم</b><small>${z.pays.length===1?'دفعة وحدة':z.pays.length+' دفعات'} بهالأيام، ${esc(mt(sumA(z.pays)))}</small></span><i aria-hidden="true"></i></button>`:''}
+<div class="sfoot">${z.n?`<div class="warn"><b>رح ينحذف:</b> ${[z.days.length?`${nD(z.nd)}${z.no?' + '+nH(z.no)+' إضافي':''} لـ ${nW(z.who)}، بقيمة ${esc(mt(z.sum))}`:'',p.length?`واللي استلمته ${esc(mt(sumA(p)))}`:''].filter(Boolean).join('، ')}</div>`:''}<button type="button" class="btn red big" data-a="wipeGo"${z.n?'':' disabled'}>${sh.arm?'متأكد؟ اكبس كمان مرة':z.n?'احذف':any?'ما في إشي ينحذف':'اختار العمال أول'}</button></div>`}
+function wipeGo(){const sh=S.sheet;if(!sh||sh.type!=='wipe'||!canEdit())return;const z=wipeSel(sh);if(!z.n)return;if(sh.arm!==z.n){sh.arm=z.n;const t=$('#panel').scrollTop;renderSheet();$('#panel').scrollTop=t;return}
+  const base='windows/'+S.winId+'/',l=[...z.days,...z.none].map(([id,x])=>['days/'+id,{...strip(x)}]).concat((sh.rcv?z.pays:[]).map(t=>['tx/'+t.id,strip(t)]));
+  closeSheet();many(()=>l.forEach(([p])=>put(base+p,'del',null,'حذف أيام مسجّلة')));
+  toast('انحذفوا',()=>many(()=>l.forEach(([p,b])=>put(base+p,'set',b,'ترجيع اللي انحذف'))),12000)}
 function shDel(sh){const w=wk(sh.id);if(!w)return '<h2>العامل مش موجود</h2><div class="sfoot"></div>';const n=esc(w.name);
   return `<h2>حذف ${n}؟</h2><p>رح ينحذف ${n} نهائياً، ومعه كل أيامه وساعاته بكل النوافذ. هالإشي ما بيرجع.</p><div class="sfoot"><button type="button" class="btn red big" data-a="delYes">${TRASH} احذف ${n} نهائياً</button><button type="button" class="btn ghost" data-a="close">لا، رجوع</button></div>`}
 async function pool(jobs,n=6){let i=0;const run=async()=>{while(i<jobs.length){const j=jobs[i++];await j()}};await Promise.all(Array.from({length:Math.min(n,jobs.length)},run))}
@@ -945,7 +968,7 @@ function shWins(){const l=[...S.wins].sort((a,b)=>(b.num||0)-(a.num||0));
     return `<article class="wc${cur?' cur':''}"><div class="wch"><b>${esc(w.name)}</b><span class="tag${w.closed?'':' open'}">${w.closed?'مسكّرة':'مفتوحة'}</span></div><small>من ${rg.from?esc(dmid(rg.from)):'…'}${rg.to?' لـ '+esc(dmid(rg.to)):''}${w.bossAr?'، '+esc(w.bossAr)+' · <span lang="he">'+esc(w.bossHe||'')+'</span>':''}</small>${sm?`<div class="wcs"><span>${nW(sm.n||0)}</span><span>المجموع ${M(sm.lah||0)}${sm.rcv?'، استلمت '+M(sm.rcv):''}</span></div>`:'<small>افتحها واكبس حفظ عشان يطلع ملخصها</small>'}<div class="wca">${cur?'<span class="here">إنت فيها هلّق</span>':`<button type="button" class="btn ink sm" data-openwin="${esc(w.id)}">افتحها</button>`}<button type="button" class="btn ghost sm" data-rename="${esc(w.id)}">الاسم والمعلم</button></div></article>`}).join('')||'<p>لسا ما في نوافذ. أول ما تسجّل يوم بتنفتح «نافذة 1» لحالها.</p>'}</div>${acctHTML()}`}
 function acctHTML(){const u=window.__fb?.user;if(!u)return'';const n=OB.length;
   return `<div class="acct"><div class="lbl">نسخة احتياطية</div><p>ملف فيه كل الدفتر. احفظه أو ابعته لحالك على واتساب، وبترجّعه وقت ما بدك.</p><div class="rca"><button type="button" class="btn ghost" data-a="bkp">اعمل نسخة</button><label class="btn ghost">رجّع من نسخة<input type="file" id="rstFile" accept=".json,application/json" hidden></label></div>
-<div class="lbl">حسابك</div><p class="who" dir="ltr">${esc(u.email||u.name)}</p><p>كل حساب إله دفتر لحاله. على أي موبايل بتدخل بنفس الحساب، بتلاقي نفس الدفتر.</p><div class="rca"><button type="button" class="btn ghost" data-a="logout" style="color:var(--red)">${S.arm==='logout'?(n?'في '+n+' ما وصلوا النت وبيضيعوا. متأكد؟':'متأكد؟ اطلع'):'اطلع من الحساب'}</button></div><p class="ver">نسخة التطبيق: 1.3.0</p></div>`}
+<div class="lbl">حسابك</div><p class="who" dir="ltr">${esc(u.email||u.name)}</p><p>كل حساب إله دفتر لحاله. على أي موبايل بتدخل بنفس الحساب، بتلاقي نفس الدفتر.</p><div class="rca"><button type="button" class="btn ghost" data-a="logout" style="color:var(--red)">${S.arm==='logout'?(n?'في '+n+' ما وصلوا النت وبيضيعوا. متأكد؟':'متأكد؟ اطلع'):'اطلع من الحساب'}</button></div><p class="ver">نسخة التطبيق: 1.4.0</p></div>`}
 async function backup(){if(!S.dl||!window.__fb)return;toast('بجهّز النسخة…');
   try{const o=await window.__fb.exportAll();const blob=new Blob([JSON.stringify(o)],{type:'application/json'});const how=await S.dl.save({filename:'yoman-'+TODAY()+'.json',data:blob});if(how==='cancel'){$('#toast').hidden=true;return}toast(how==='shared'?'تمام':'انحفظت النسخة بالتنزيلات')}
   catch(e){toast('ما زبطت النسخة، جرّب كمان مرة')}}
@@ -976,7 +999,7 @@ function shWinf(sh){return `<h2>اسم النافذة والمعلم</h2><label 
 async function saveName(){const sh=S.sheet,n=(sh.name||'').trim().slice(0,40);if(!n){toast('اكتب اسم النافذة');return}if(!canW())return;const wf=wfBody(sh);if(!wf)return;const b={name:n,...wf},W=S.wins.find(x=>x.id===sh.id);closeSheet();put('windows/'+sh.id,'mrg',b,'تعديل النافذة: '+n,{...strip(W),...b});if(sh.back)openSheet(sh.back);toast('انحفظ')}
 /* ---------- actions ---------- */
 let tT;
-function toast(msg,undo){const el=$('#toast');el.innerHTML='<span>'+esc(msg)+'</span>'+(undo?'<button type="button" id="undoBtn">تراجع</button>':'');el.hidden=false;S.undo=undo||null;clearTimeout(tT);tT=setTimeout(()=>{el.hidden=true;S.undo=null},undo?6000:2600)}
+function toast(msg,undo,ms){const el=$('#toast');el.innerHTML='<span>'+esc(msg)+'</span>'+(undo?'<button type="button" id="undoBtn">تراجع</button>':'');el.hidden=false;S.undo=undo||null;clearTimeout(tT);tT=setTimeout(()=>{el.hidden=true;S.undo=null},undo?ms||6000:2600)}
 const deep=()=>!!S.sheet||!!S.wv||S.tab!=='today';let hIgn=false;
 function syncHist(){if(hIgn)return;try{const has=!!(history.state&&history.state.dft);if(deep()&&!has)history.pushState({dft:1},'');else if(!deep()&&has){hIgn=true;history.back()}}catch(e){hIgn=false}}
 function setTab(t){S.tab=t;S.arm=null;S.wv=null;render();window.scrollTo(0,0)}
@@ -987,12 +1010,17 @@ function wdayClick(b,sh){const d=b.dataset,r=sh.dr;if(!r)return false;
   if(d.wnav){if(wdDirty(sh)){sh.ask=true;renderSheet();toast('احفظ التعديل أو اكبس «عدم الحفظ» أول');return true}openWDay(sh.w,add(sh.d,+d.wnav));return true}
   return false}
 function goDate(d){if(!isD(d))return;S.date=d;S.arm=null;if(S.tab!=='today')S.tab='today';render()}
-function allIn(){if(!canEdit())return;S.arm=null;const d=S.date,ws=activeW().filter(w=>!worked(w.id,d));if(!ws.length){render();toast('كلهم مسجّلين');return}
-  ws.forEach(w=>setDay(w.id,d,{s:1}));toast('سجّلت '+nW(ws.length)+' اشتغلوا',()=>ws.forEach(w=>setDay(w.id,d,{s:null})))}
-function dayOff(){if(!canEdit())return;const d=S.date,l=Object.values(S.days).filter(x=>x.w&&x.d===d&&(+x.s>0||+x.ot>0)).map(x=>({...x}));
+const dayRecs=d=>Object.values(S.days).filter(x=>x.w&&x.d===d&&(+x.s>0||+x.ot>0)).map(x=>({...x}));
+const dayBack=(d,l)=>()=>l.forEach(x=>setDay(x.w,d,{s:x.s,ot:+x.ot||0,wage:x.wage,rate:x.rate}));
+function allIn(){if(!canEdit())return;const d=S.date,ws=activeW().filter(w=>!worked(w.id,d));
+  if(ws.length){S.arm=null;ws.forEach(w=>setDay(w.id,d,{s:1}));toast('سجّلت '+nW(ws.length)+' اشتغلوا',()=>ws.forEach(w=>setDay(w.id,d,{s:null})));return}
+  /* everybody is already written: a second tap takes the day back, after a warning */
+  if(S.arm!=='all'+d){S.arm='all'+d;render();return}
+  const l=dayRecs(d);S.arm=null;l.forEach(x=>setDay(x.w,d,{s:null,ot:0}));toast('انمسح شغل هاليوم',dayBack(d,l))}
+function dayOff(){if(!canEdit())return;const d=S.date,l=dayRecs(d);
   if(!l.length){S.arm=null;if(S.days['none_'+d])setNone(d,false);else if(offWeek(d)){render();toast('هاليوم عطلة ثابتة أصلاً')}else setNone(d,true);return}
   if(S.arm!=='off'+d){S.arm='off'+d;render();return}
-  S.arm=null;l.forEach(x=>setDay(x.w,d,{s:null,ot:0}));setNone(d,true);toast('صار عطلة',()=>l.forEach(x=>setDay(x.w,d,{s:x.s,ot:+x.ot||0,wage:x.wage,rate:x.rate})))}
+  S.arm=null;l.forEach(x=>setDay(x.w,d,{s:null,ot:0}));setNone(d,true);toast('صار عطلة',dayBack(d,l))}
 function rosterClick(b){const w=b.closest('.row')?.dataset.w;if(!w)return;const d=b.dataset;
   if(d.s!==undefined){const v=+d.s,c=+(getDay(w,S.date)?.s)||0;setDay(w,S.date,{s:c===v?null:v});return}
   if(d.ot){const x=getDay(w,S.date),c=+(x?.ot)||0,n=Math.max(0,Math.min(16,c+ +d.ot)),p={ot:n};if(+d.ot>0&&!worked(w,S.date))p.s=1;setDay(w,S.date,p,500);return}
@@ -1007,7 +1035,7 @@ function act(a){const sh=S.sheet;switch(a){
   case'addW':openWorker();break;
   case'save':doSave();break;
   case'allIn':allIn();break;
-  case'none':dayOff();break;
+  case'none':dayOff();break;case'wipe':openWipe();break;case'wipeGo':wipeGo();break;
   case'latest':{const l=S.wins.filter(w=>!w.closed).sort((x,y)=>(y.num||0)-(x.num||0))[0];if(l)openWin(l.id);break}
   case'crcv':openRcv();break;
   case'rep':openRep(S.f.who!=='all'?[S.f.who]:null);break;
@@ -1052,6 +1080,11 @@ document.addEventListener('click',e=>{const b=e.target.closest('button,[data-a]'
       if(d.rx){if(d.rx==='add'){openRcv(sh);return}if(d.rx==='ar'){sh.ar=!sh.ar;try{localStorage.setItem('yoman_repar',sh.ar?'1':'0')}catch(e){}}else sh.rcv=sh.rcv===false;keep();return}
       if(d.ted){if(d.ted[0]==='@')openWinf(S.winId,sh);else openWorker(d.ted,sh);return}
       if(d.tok){if(!canW())return;if(d.tok[0]==='@'){const W=win(),k=d.tok==='@boss'?'bossOk':'siteOk';put('windows/'+W.id,'mrg',{[k]:true},'مراجعة الكتابة العبرية',{...strip(W),[k]:true})}else{const W=wk(d.tok),b={nameHe:wHe(W),heOk:true};if(goodHe(b.nameHe))put('workers/'+W.id,'mrg',b,'مراجعة اسم '+W.name,{...strip(W),...b})}keep();return}}
+    if(sh.type==='wipe'){const keep=()=>{sh.arm=false;const t=$('#panel').scrollTop;renderSheet();$('#panel').scrollTop=t};
+      if(d.zw){if(d.zw==='*'){const z=wipeSel(sh);sh.on={};if(!z.all)z.ws.forEach(w=>{sh.on[w.id]=1})}else if(sh.on[d.zw])delete sh.on[d.zw];else sh.on[d.zw]=1;keep();return}
+      if(d.zm){sh.mode=d.zm;keep();return}
+      if(d.zd){if(sh.days[d.zd])delete sh.days[d.zd];else sh.days[d.zd]=1;keep();return}
+      if(d.zr){sh.rcv=!sh.rcv;keep();return}}
     if(d.scope){sh.scope=d.scope;renderSheet();return}
     if(d.role!==undefined){sh.role=sh.role===d.role?'':d.role;renderSheet();return}
     if(d.openwin){openWin(d.openwin);closeSheet();setTab('today');return}
@@ -1074,7 +1107,7 @@ document.addEventListener('change',e=>{const t=e.target;
   if(t.id==='dPick'){if(isD(t.value))goDate(t.value);return}
   if(t.id==='fFrom'||t.id==='fTo'){if(isD(t.value)){const rg=winRange();S.f[t.id==='fFrom'?'from':'to']=t.value;if(!S.f.from)S.f.from=rg.from;if(!S.f.to)S.f.to=rg.to;if(S.f.from>S.f.to){const x=S.f.from;S.f.from=S.f.to;S.f.to=x}render()}return}
   const sh=S.sheet;if(!sh)return;const f=t.dataset.f;
-  if((f==='from'||f==='to')&&sh.type==='rep'&&isD(t.value)){sh[f]=t.value;if(sh.from>sh.to)[sh.from,sh.to]=[sh.to,sh.from];renderSheet();return}
+  if((f==='from'||f==='to')&&(sh.type==='rep'||sh.type==='wipe')&&isD(t.value)){sh[f]=t.value;sh.arm=false;if(sh.from>sh.to)[sh.from,sh.to]=[sh.to,sh.from];renderSheet();return}
   if((f==='d'||f==='start')&&isD(t.value)){sh[f]=t.value;if(f==='d')renderSheet();return}
   if(t.dataset.ck)sh[t.dataset.ck]=t.checked});
 document.addEventListener('toggle',e=>{const d=e.target;if(d.matches&&d.matches('details[data-k]')){if(d.open)S.open.add(d.dataset.k);else S.open.delete(d.dataset.k)}},true);
@@ -1105,7 +1138,7 @@ async function boot(){try{if(localStorage.getItem('yoman_fresh')==='1')S.winFres
 (window.__fbReady||Promise.resolve()).then(boot);
 }
 </script>
-<script type="module" src="fb.js?v=1.3.0"></script>
+<script type="module" src="fb.js?v=1.4.0"></script>
 <script>if('serviceWorker' in navigator&&location.protocol==='https:')addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
 </body>
 </html>
